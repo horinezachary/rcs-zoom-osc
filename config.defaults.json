@@ -1,0 +1,7 @@
+{
+  "host": "",
+  "sendPort": 9090,
+  "listenPort": 1234,
+  "favourites": [],
+  "allowControls": false
+}
