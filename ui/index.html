@@ -1,0 +1,488 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { height: 100%; overflow: hidden; }
+      main { height: 100%; display: flex; flex-direction: column; padding: 14px 28px 16px; gap: 12px; box-sizing: border-box; }
+      header { display: flex; align-items: center; gap: 14px; min-height: 48px; }
+      h1 { margin: 0; font-size: 26px; font-weight: 700; white-space: nowrap; }
+      .note { margin: 0; color: var(--rcs-muted); font-size: 14px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .grow { flex: 1; }
+      .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+      .empty p { margin: 0; color: var(--rcs-muted); font-size: 17px; max-width: 980px; line-height: 1.5; }
+      .ok { --sev: var(--rcs-ok); } .warning { --sev: var(--rcs-warn); } .critical { --sev: var(--rcs-error); } .unknown { --sev: var(--rcs-muted); }
+      .pill { height: 30px; padding: 0 12px; border-radius: 15px; font: 700 13.5px var(--rcs-font); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+        color: var(--sev); background: color-mix(in srgb, var(--sev) 12%, transparent); border: 1px solid color-mix(in srgb, var(--sev) 40%, transparent); }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 5px; background: var(--sev); flex: none; }
+      .tabs { display: flex; gap: 8px; }
+      .tabs button, .pager button { height: 44px; padding: 0 16px; border-radius: 10px; font: 600 15px var(--rcs-font); color: var(--rcs-text); background: var(--rcs-surface);
+        border: 1px solid var(--rcs-border); cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+      .tabs button[aria-pressed=true] { border-color: var(--rcs-accent); color: var(--rcs-accent); }
+      .tabs .n { font: 600 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .pager { display: flex; align-items: center; gap: 8px; font: 600 14px var(--rcs-mono); color: var(--rcs-muted); }
+      .pager button { width: 52px; justify-content: center; padding: 0; font-size: 18px; }
+      .pager button:disabled { opacity: 0.35; cursor: default; }
+      .label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--rcs-muted); }
+      .tag { font: 700 11.5px var(--rcs-font); letter-spacing: 0.05em; padding: 2px 7px; border-radius: 6px; border: 1px solid currentColor; white-space: nowrap; }
+      .tag.live { color: var(--rcs-ok); } .tag.muted, .tag.off { color: var(--rcs-muted); } .tag.hand { color: var(--rcs-warn); } .tag.spot { color: var(--rcs-error); }
+      .tag.spk { color: var(--rcs-accent); } .tag.role { color: var(--rcs-text); border-color: var(--rcs-border); }
+      .star { color: var(--rcs-warn); }
+
+      /* participants */
+      .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 400px; gap: 16px; }
+      .pgrid { display: grid; gap: 10px; min-height: 0; overflow: hidden; align-content: start; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); grid-auto-rows: 104px; }
+      .pt { border: 1px solid var(--rcs-border); border-radius: 12px; background: var(--rcs-surface); padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left;
+        color: var(--rcs-text); font: inherit; cursor: pointer; min-width: 0; position: relative; }
+      .pt.sel { border-color: var(--rcs-accent); box-shadow: inset 0 0 0 2px var(--rcs-accent); }
+      .pt.spot { background: color-mix(in srgb, var(--rcs-error) 12%, var(--rcs-surface)); }
+      .pt.speaking { box-shadow: inset 0 3px 0 var(--rcs-accent); }
+      .pt.sel.speaking { box-shadow: inset 0 0 0 2px var(--rcs-accent), inset 0 5px 0 var(--rcs-accent); }
+      .pt.away { opacity: 0.55; cursor: default; }
+      .pt .n { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
+      .pt .n span:first-child { overflow: hidden; text-overflow: ellipsis; }
+      .pt .tags { display: flex; gap: 5px; flex-wrap: wrap; overflow: hidden; max-height: 48px; }
+      .box { border: 1px solid var(--rcs-border); border-radius: 14px; background: var(--rcs-surface); padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+      .box h3 { margin: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 15px; margin: 0; }
+      .kv dt { color: var(--rcs-muted); white-space: nowrap; }
+      .kv dd { margin: 0; overflow-wrap: anywhere; }
+      .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+      .acts.bottom { margin-top: auto; }
+
+      /* outputs */
+      .ogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); grid-auto-rows: min-content; gap: 10px; overflow: hidden; align-content: start; min-height: 0; }
+      .out { border: 1px solid var(--rcs-border); border-radius: 12px; background: var(--rcs-surface); padding: 12px 16px; display: flex; flex-direction: column; gap: 5px; text-align: left;
+        color: var(--rcs-text); font: inherit; cursor: pointer; min-width: 0; }
+      .out.next { border-color: var(--rcs-accent); box-shadow: inset 0 0 0 2px var(--rcs-accent); }
+      .out.disabled { opacity: 0.55; }
+      .out .on { font-size: 17px; font-weight: 700; display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; }
+      .out .who { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .out .om { font: 13px var(--rcs-mono); color: var(--rcs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      /* meeting */
+      .three { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+      .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
+      .facts div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .facts .v { font: 600 17px var(--rcs-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .names { display: flex; flex-direction: column; gap: 4px; overflow: hidden; font-size: 15px; }
+      .names span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ev { display: grid; grid-template-columns: 70px 1fr; gap: 10px; padding: 4px 0; font-size: 14px; border-bottom: 1px solid var(--rcs-border); }
+      .ev .t { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .ev .msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      /* setup */
+      .setup { flex: 1; min-height: 0; display: grid; grid-template-columns: 440px 1fr 1fr; gap: 22px; }
+      .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+      .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .toggle { display: flex; align-items: center; gap: 14px; font-size: 16px; }
+      .list { border: 1px solid var(--rcs-border); border-radius: 12px; background: var(--rcs-surface); overflow: hidden; }
+      .item { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--rcs-border); min-height: 46px; }
+      .item:last-child { border-bottom: 0; }
+      .item .t { flex: 1; min-width: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .item .d { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .howto { margin: 0; font-size: 15px; line-height: 1.55; }
+      .howto b { font-family: var(--rcs-mono); }
+      .err { color: var(--rcs-error); font-size: 15px; margin: 0; white-space: normal; }
+
+      .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #3A2A0E; border: 2px solid var(--rcs-accent); color: #FFE2B0;
+        padding: 10px 20px; border-radius: 12px; font-size: 17px; font-weight: 600; white-space: nowrap; z-index: 50; }
+
+      /* A taller screen (fullPanel, 1824×1080): more participant rows, larger tiles, and the Meeting lists at
+         full length. The 440 px bar never matches this. */
+      @media (min-height: 700px) {
+        .pgrid { grid-auto-rows: 120px; gap: 12px; }
+        .pt .n { font-size: 19px; }
+        .pt .tags { max-height: 64px; }
+        .box h3 { font-size: 24px; }
+        .kv { font-size: 17px; gap: 6px 16px; }
+        .facts .v { font-size: 20px; }
+        .names { font-size: 17px; }
+        .ogrid { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
+        .out { padding: 16px 20px; gap: 8px; }
+        .out .who { font-size: 26px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 id="title">Participants</h1>
+        <span class="pill" id="overall"><span class="dot"></span><span id="overallText"></span></span>
+        <span class="note" id="sub"></span>
+        <div class="grow"></div>
+        <div class="tabs" id="filters" role="group" aria-label="Show"></div>
+        <div class="pager" id="pager"><button id="prev" aria-label="Previous page">◀</button><span id="pageText"></span><button id="next" aria-label="Next page">▶</button></div>
+      </header>
+
+      <div class="empty" id="empty" hidden>
+        <p id="emptyText"></p>
+        <rcs-button id="emptySetup" variant="primary">Open Setup</rcs-button>
+      </div>
+
+      <section id="view-participants" class="split" hidden>
+        <div class="pgrid" id="pgrid"></div>
+        <div class="box" id="side"></div>
+      </section>
+
+      <section id="view-outputs" class="split" hidden>
+        <div class="ogrid" id="ogrid"></div>
+        <div class="box" id="oside"></div>
+      </section>
+
+      <section id="view-meeting" class="three" hidden>
+        <div class="box"><span class="label">MEETING</span><div class="facts" id="facts"></div></div>
+        <div class="box"><span class="label" id="spotHead">SPOTLIGHT</span><div class="names" id="spots"></div><span class="label" id="hostHead">HOSTS AND CO-HOSTS</span><div class="names" id="hosts"></div></div>
+        <div class="box"><span class="label">WHOLE MEETING</span><div class="acts" id="macts"></div><span class="label">SENT FROM THIS UNIT</span><div class="names" id="sent"></div></div>
+      </section>
+
+      <section id="view-setup" class="setup" hidden>
+        <div class="col">
+          <span class="label">ZOOMOSC OR ZOOMISO</span>
+          <rcs-field id="host" label="Computer running ZoomOSC" kind="ip" placeholder="10.10.30.40"></rcs-field>
+          <div class="fields">
+            <rcs-field id="sendPort" label="Its receiving port" kind="number"></rcs-field>
+            <rcs-field id="listenPort" label="This unit listens on" kind="number"></rcs-field>
+          </div>
+          <label class="toggle"><rcs-toggle id="allowControls" label="Allow controls"></rcs-toggle>Allow controls: mute, camera, spotlight, hands, outputs</label>
+          <p class="err" id="err" hidden></p>
+        </div>
+        <div class="col">
+          <span class="label">IN ZOOMOSC'S SETTINGS</span>
+          <p class="howto" id="howto"></p>
+          <div class="acts"><rcs-button id="reconnect" size="small">Check again</rcs-button></div>
+        </div>
+        <div class="col">
+          <span class="label" id="favHead">FAVOURITES</span>
+          <div class="list" id="favs"></div>
+          <p class="note" style="white-space: normal">Star people on the Participants view to add them. Named saves hold the address, ports, favourites and Allow controls, never anything about the meeting.</p>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+
+    <rcs-dialog id="confirm">
+      <span id="confirmText"></span>
+      <div slot="buttons">
+        <rcs-button id="no">Cancel</rcs-button>
+        <rcs-button id="yes" variant="danger">OK</rcs-button>
+      </div>
+    </rcs-dialog>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const TITLES = { participants: 'Participants', outputs: 'ZoomISO outputs', meeting: 'Meeting', setup: 'Setup' };
+      const FILTERS = [['favourites', 'Favourites'], ['hands', 'Raised hands'], ['all', 'Everyone']];
+      const ROLE = { h: 'host', c: 'cohost', p: 'participant' };
+      const MIC = { l: 'live', m: 'muted', u: 'unknown' };
+      let s = null;
+      let page = 0;
+      let onYes = null;
+
+      function el(tag, attrs = {}, text) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v != null) e.setAttribute(k, String(v));
+        }
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      const button = (text, variant, fn, disabled) => {
+        const b = el('rcs-button', { size: 'small', variant, disabled: !!disabled }, text);
+        b.addEventListener('click', (e) => { e.stopPropagation(); if (!disabled) fn(); });
+        return b;
+      };
+      function ask(text, ok, variant, fn) {
+        $('confirmText').textContent = text;
+        $('yes').textContent = ok;
+        $('yes').setAttribute('variant', variant);
+        onYes = fn;
+        $('confirm').show();
+      }
+      $('no').onclick = () => $('confirm').close();
+      $('yes').onclick = () => { $('confirm').close(); onYes?.(); };
+      const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      const nameKey = (n) => n.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+      const unpack = (r) => ({ id: r[0], name: r[1], role: ROLE[r[2]], mic: MIC[r[3]], camera: r[4] === null ? null : !!r[4], hand: !!r[5], spotlight: !!r[6], me: !!r[7], handSince: r[8] });
+      let everyone = [];
+      const isFav = (name) => s.favourites.some((f) => nameKey(f) === nameKey(name));
+      const control = (req) => rcs.send({ type: 'control', req, from: 'panel' });
+      const byName = (a, b) => (a.me === b.me ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id - b.id : a.me ? 1 : -1);
+
+      /** The tiles for the panel filter: the same order as the keys. */
+      function filtered() {
+        if (s.filter === 'favourites') {
+          const used = new Set();
+          return s.favourites.map((name) => {
+            const p = everyone.find((x) => !used.has(x.id) && nameKey(x.name) === nameKey(name));
+            if (p) used.add(p.id);
+            return p ?? { id: -1, name, away: true };
+          });
+        }
+        if (s.filter === 'hands') return everyone.filter((p) => p.hand).sort((a, b) => (a.handSince ?? 0) - (b.handSince ?? 0) || byName(a, b));
+        return [...everyone].sort(byName);
+      }
+
+      function tags(p) {
+        const t = [];
+        const m = s.meeting;
+        if (p.id === m?.speaker) t.push(['spk', 'SPEAKING']);
+        if (p.hand) t.push(['hand', 'HAND UP']);
+        if (p.spotlight) t.push(['spot', 'SPOTLIGHT']);
+        t.push(p.mic === 'live' ? ['live', 'MIC LIVE'] : p.mic === 'muted' ? ['muted', 'MUTED'] : ['muted', 'MIC ?']);
+        if (p.camera === false) t.push(['off', 'CAMERA OFF']);
+        if (p.role === 'host') t.push(['role', 'HOST']);
+        if (p.role === 'cohost') t.push(['role', 'CO-HOST']);
+        if (p.me) t.push(['role', 'THIS APP']);
+        return t;
+      }
+
+      function draw() {
+        if (!s) return;
+        everyone = s.people.map(unpack);
+        const v = s.view;
+        const m = s.meeting;
+        const up = m?.connected;
+        const none = v !== 'setup' && (!s.config.host || !up || !m.inMeeting || (v === 'outputs' && m.app !== 'ZoomISO'));
+        $('title').textContent = TITLES[v];
+        $('overall').className = 'pill ' + (!s.config.host || m?.error ? 'critical' : !up ? 'warning' : m.inMeeting ? 'ok' : 'unknown');
+        $('overallText').textContent = !s.config.host ? 'Not set up' : m?.error ? 'Can’t listen' : !up ? 'Not answering' : m.statusText;
+        $('sub').textContent = up ? `${m.app || 'ZoomOSC'} ${m.version.replace(/^Z(ISO|OSC)_/, '')}${m.pro === false ? ' · unlicensed' : ''} · ${s.counts.total} people · ${s.counts.hands} hands · ${s.allowControls ? 'controls on' : 'read only'}` : s.config.host ? `${s.config.host}:${s.config.sendPort} · listening on ${s.config.listenPort}` : '';
+        $('empty').hidden = !none;
+        $('emptyText').textContent = !s.config.host
+          ? 'Set the address of the computer running ZoomOSC or ZoomISO in Setup, then point the app’s Transmission IP and Port at this unit. The module only reads until you turn on Allow controls.'
+          : m?.error ? m.error
+          : !up ? `Waiting for ZoomOSC at ${s.config.host}. Check that the app is running and sends to this unit on port ${s.config.listenPort}.`
+          : !m.inMeeting ? `${m.app || 'ZoomOSC'} is answering but isn’t in a meeting (${m.statusText.toLowerCase()}). The participants show as soon as it joins one.`
+          : `Outputs need ZoomISO. This is ${m.app} ${m.version}.`;
+        $('emptySetup').hidden = !!up && !m?.error;
+        for (const x of ['participants', 'outputs', 'meeting', 'setup']) $('view-' + x).hidden = none || v !== x;
+        $('filters').hidden = $('pager').hidden = v !== 'participants' || none;
+        if (v === 'participants' && !none) drawParticipants();
+        if (v === 'outputs' && !none) drawOutputs();
+        if (v === 'meeting' && !none) drawMeeting();
+        if (v === 'setup') drawSetup();
+        const t = $('toast');
+        t.hidden = !s.armed?.what;
+        if (s.armed?.what) t.textContent = `Press the key again to ${s.armed.what}`;
+      }
+
+      function drawFilters() {
+        const box = $('filters');
+        box.replaceChildren();
+        const n = { favourites: s.favourites.length, hands: s.counts.hands, all: s.counts.total };
+        for (const [f, label] of FILTERS) {
+          const b = el('button', { 'aria-pressed': s.filter === f });
+          b.append(label, el('span', { class: 'n' }, String(n[f])));
+          b.onclick = () => { page = 0; rcs.send({ type: 'filter', filter: f }); };
+          box.append(b);
+        }
+      }
+
+      function drawParticipants() {
+        drawFilters();
+        const grid = $('pgrid');
+        const list = filtered();
+        const w = grid.clientWidth || 1400;
+        const h = grid.clientHeight || 340;
+        const rowH = matchMedia('(min-height: 700px)').matches ? 132 : 114;
+        const cols = Math.max(1, Math.floor((w + 10) / 270));
+        const rows = Math.max(1, Math.floor((h + 10) / rowH));
+        grid.style.setProperty('--cols', String(cols));
+        const per = cols * rows;
+        const pages = Math.max(1, Math.ceil(list.length / per));
+        page = Math.min(page, pages - 1);
+        $('pageText').textContent = `${page + 1} / ${pages}`;
+        $('prev').disabled = page === 0;
+        $('next').disabled = page >= pages - 1;
+        grid.replaceChildren();
+        for (const p of list.slice(page * per, page * per + per)) {
+          if (p.away) {
+            const b = el('div', { class: 'pt away' });
+            const n = el('span', { class: 'n' });
+            n.append(el('span', {}, p.name), el('span', { class: 'star' }, '★'));
+            b.append(n, el('div', { class: 'tags' }));
+            b.lastChild.append(el('span', { class: 'tag muted' }, 'NOT IN THE MEETING'));
+            grid.append(b);
+            continue;
+          }
+          const b = el('button', { class: `pt${p.id === s.selected ? ' sel' : ''}${p.spotlight ? ' spot' : ''}${p.id === s.meeting.speaker ? ' speaking' : ''}` });
+          b.onclick = () => rcs.send({ type: 'select', id: p.id === s.selected ? -1 : p.id });
+          const n = el('span', { class: 'n' });
+          n.append(el('span', {}, p.name || '(no name)'));
+          if (isFav(p.name)) n.append(el('span', { class: 'star' }, '★'));
+          const t = el('div', { class: 'tags' });
+          for (const [c, text] of tags(p)) t.append(el('span', { class: 'tag ' + c }, text));
+          b.append(n, t);
+          grid.append(b);
+        }
+        if (!list.length) grid.append(el('p', { class: 'note' }, s.filter === 'favourites' ? 'No favourites yet. Pick Everyone, select someone and tap Favourite.' : s.filter === 'hands' ? 'No hands raised.' : 'Nobody in the meeting yet.'));
+        drawSide($('side'));
+      }
+
+      function drawSide(side) {
+        side.replaceChildren();
+        const p = everyone.find((x) => x.id === s.selected);
+        if (!p) {
+          side.append(el('h3', {}, 'Nobody selected'), el('p', { class: 'note', style: 'white-space: normal' }, 'Tap a participant, or press their key. The microphone, camera and spotlight keys then act on them.'));
+          return;
+        }
+        side.append(el('h3', {}, p.name));
+        const kv = el('dl', { class: 'kv' });
+        const row = (k, val) => kv.append(el('dt', {}, k), el('dd', {}, val));
+        row('Microphone', p.mic === 'live' ? 'live' : p.mic === 'muted' ? 'muted' : 'not known yet');
+        row('Camera', p.camera === null ? 'not known yet' : p.camera ? 'on' : 'off');
+        row('Hand', p.hand ? 'raised' : 'down');
+        row('Spotlight', p.spotlight ? 'on' : 'off');
+        row('Role', p.me ? `${p.role}, this app` : p.role);
+        const out = s.meeting.outputs.find((o) => o.who?.id === p.id);
+        if (s.meeting.app === 'ZoomISO') row('On output', out ? `${out.number} · ${out.name}` : 'none');
+        side.append(kv);
+        const a = el('div', { class: 'acts bottom' });
+        a.append(button(isFav(p.name) ? '★ Favourite' : '☆ Favourite', undefined, () => rcs.send({ type: 'favourite', name: p.name, on: !isFav(p.name) })));
+        if (s.allowControls) {
+          a.append(button(p.mic === 'muted' ? 'Ask to unmute' : 'Mute', p.mic === 'muted' ? undefined : 'danger', () => control({ action: 'mute', id: p.id, value: p.mic !== 'muted' })));
+          a.append(button(p.camera === false ? 'Ask for camera' : 'Stop camera', undefined, () => control({ action: 'video', id: p.id, value: p.camera === false })));
+          a.append(button(p.spotlight ? 'Remove spotlight' : 'Spotlight', p.spotlight ? undefined : 'primary', () => control({ action: 'spotlight', id: p.id, value: !p.spotlight })));
+          if (p.hand) a.append(button('Lower hand', undefined, () => control({ action: 'lowerHand', id: p.id })));
+          const next = s.meeting.outputs.find((o) => o.number === s.target);
+          if (s.meeting.app === 'ZoomISO' && next) a.append(button(`To output ${next.number}`, undefined, () => control({ action: 'output', id: p.id, output: next.number })));
+        }
+        side.append(a);
+      }
+
+      function drawOutputs() {
+        const grid = $('ogrid');
+        grid.replaceChildren();
+        for (const o of s.meeting.outputs) {
+          const b = el('button', { class: `out${o.number === s.target ? ' next' : ''}${o.enabled ? '' : ' disabled'}` });
+          b.onclick = () => rcs.send({ type: 'target', output: o.number });
+          const n = el('span', { class: 'on' });
+          n.append(el('span', { class: 'dot', style: `--sev: var(${o.enabled ? '--rcs-ok' : '--rcs-muted'})` }), `${o.number} · ${o.name}`);
+          if (o.number === s.target) n.append(el('span', { class: 'tag spk' }, 'NEXT ON KEY'));
+          b.append(n, el('span', { class: 'who' }, o.who?.name ?? (o.mode === 'Participant' ? 'Nobody' : o.mode || '–')), el('span', { class: 'om' }, [o.mode, o.resolution, o.enabled ? o.status : 'turned off in ZoomISO'].filter(Boolean).join(' · ')));
+          grid.append(b);
+        }
+        if (!s.meeting.outputs.length) grid.append(el('p', { class: 'note' }, 'ZoomISO has reported no outputs yet.'));
+        const side = $('oside');
+        side.replaceChildren();
+        const p = everyone.find((x) => x.id === s.selected);
+        side.append(el('h3', {}, p ? p.name : 'Nobody selected'));
+        if (!p) side.append(el('p', { class: 'note', style: 'white-space: normal' }, 'Select a participant on the Participants view or with their key, then put them on an output here or with the output key. Tap an output to make it the next one on the key.'));
+        else if (!s.allowControls) side.append(el('p', { class: 'note', style: 'white-space: normal' }, 'Read only. Turn on Allow controls in Setup to put people on outputs.'));
+        else {
+          const a = el('div', { class: 'acts' });
+          for (const o of s.meeting.outputs.filter((x) => x.enabled)) a.append(button(`On ${o.number}`, o.who?.id === p.id ? 'primary' : undefined, () => control({ action: 'output', id: p.id, output: o.number })));
+          side.append(el('span', { class: 'label' }, 'PUT ON OUTPUT'), a);
+        }
+      }
+
+      function fact(label, value) {
+        const d = el('div');
+        d.append(el('span', { class: 'label' }, label), el('span', { class: 'v' }, value ?? '–'));
+        return d;
+      }
+
+      function drawMeeting() {
+        const m = s.meeting;
+        const f = $('facts');
+        const speaker = everyone.find((p) => p.id === m.speaker);
+        f.replaceChildren(
+          fact('STATUS', m.statusText),
+          fact('APP', `${m.app} ${m.version.replace(/^Z(ISO|OSC)_/, '')}`),
+          fact('LICENCE', m.pro === null ? '–' : m.pro ? 'licensed' : 'unlicensed'),
+          fact('PEOPLE', String(s.counts.total)),
+          fact('MICS LIVE', String(s.counts.live)),
+          fact('CAMERAS ON', String(s.counts.cameras)),
+          fact('HANDS UP', String(s.counts.hands)),
+          fact('SPEAKING', speaker?.name ?? '–')
+        );
+        if (m.app === 'ZoomISO') f.append(fact('ISO ENGINE', m.engine));
+        const list = (box, people, empty) => {
+          box.replaceChildren();
+          for (const p of people.slice(0, matchMedia('(min-height: 700px)').matches ? 30 : 5)) box.append(el('span', {}, p.name));
+          if (people.length > 5 && !matchMedia('(min-height: 700px)').matches) box.append(el('span', { class: 'note' }, `and ${people.length - 5} more`));
+          if (!people.length) box.append(el('span', { class: 'note' }, empty));
+        };
+        const spots = everyone.filter((p) => p.spotlight);
+        $('spotHead').textContent = `SPOTLIGHT · ${spots.length}`;
+        list($('spots'), spots, 'Nobody spotlighted');
+        list($('hosts'), everyone.filter((p) => p.role !== 'participant').sort(byName), 'None');
+        const a = $('macts');
+        a.replaceChildren();
+        if (s.allowControls) {
+          a.append(
+            button('Lower all hands', undefined, () => ask(`Lower all ${s.counts.hands} raised hands?`, 'Lower', 'danger', () => control({ action: 'lowerAllHands' })), !s.counts.hands),
+            button('Mute all', 'danger', () => ask('Mute everyone except the hosts and co-hosts?', 'Mute all', 'danger', () => control({ action: 'muteAll' })), !s.counts.live),
+            button('Clear spotlights', undefined, () => ask('Take the spotlight off everyone?', 'Clear', 'danger', () => control({ action: 'clearSpotlight' })), !s.counts.spotlights)
+          );
+        } else a.append(el('span', { class: 'note' }, 'Read only. Turn on Allow controls in Setup.'));
+        const sent = $('sent');
+        sent.replaceChildren();
+        for (const e of s.sent.slice(0, 6)) {
+          const r = el('div', { class: 'ev' });
+          r.append(el('span', { class: 't' }, clock(e.time)), el('span', { class: 'msg' }, `${e.what[0].toUpperCase() + e.what.slice(1)} · ${e.who.replace(/^the /, '')}`));
+          sent.append(r);
+        }
+        if (!s.sent.length) sent.append(el('span', { class: 'note' }, 'Nothing yet'));
+      }
+
+      function drawSetup() {
+        $('allowControls').checked = s.allowControls;
+        for (const k of ['host', 'sendPort', 'listenPort']) if (!$(k).hasAttribute('editing')) $(k).setAttribute('value', String(s.config[k] ?? ''));
+        const m = s.meeting;
+        $('err').hidden = !m?.error;
+        $('err').textContent = m?.error ?? '';
+        const ip = s.addresses[0] ?? 'this unit’s address';
+        const h = $('howto');
+        h.replaceChildren();
+        const line = (label, value) => h.append(label, el('b', {}, value), el('br'));
+        line('Transmission IP: ', s.addresses.length > 1 ? s.addresses.join(' or ') : ip);
+        line('Transmission Port: ', String(s.config.listenPort));
+        line('Receiving Port: ', String(s.config.sendPort));
+        line('OSC Output Rate: ', 'Fastest Possible');
+        h.append(el('br'), m?.connected ? `Answering: ${m.app} ${m.version}, heard from ${m.heardFrom}.` : s.config.host ? 'Not answering yet.' : 'Set the address first.');
+        h.append(el('br'), 'ZoomOSC sends to one place only: if Companion listens to it too, one of them has to pass the messages on.');
+        $('favHead').textContent = `FAVOURITES · ${s.favourites.length}`;
+        const list = $('favs');
+        list.replaceChildren();
+        if (!s.favourites.length) list.append(el('div', { class: 'item' }, el('span', { class: 't note' }, 'None yet')));
+        const here = new Set(everyone.map((p) => nameKey(p.name)));
+        for (const [i, f] of s.favourites.slice(0, 5).entries()) {
+          const row = el('div', { class: 'item' });
+          row.append(el('span', { class: 't' }, f), el('span', { class: 'd' }, here.has(nameKey(f)) ? 'here' : 'not here'),
+            button('↑', undefined, () => rcs.send({ type: 'move-favourite', name: f, by: -1 }), i === 0),
+            button('Remove', 'danger', () => rcs.send({ type: 'favourite', name: f, on: false })));
+          list.append(row);
+        }
+        if (s.favourites.length > 5) list.append(el('div', { class: 'item' }, el('span', { class: 't note' }, `and ${s.favourites.length - 5} more: all of them in the web view`)));
+      }
+
+      $('emptySetup').onclick = () => rcs.send({ type: 'view', view: 'setup' });
+      $('prev').onclick = () => { page = Math.max(0, page - 1); draw(); };
+      $('next').onclick = () => { page += 1; draw(); };
+      $('reconnect').onclick = () => rcs.send({ type: 'reconnect' });
+      $('host').addEventListener('change', (e) => rcs.send({ type: 'connection', host: e.detail }));
+      $('sendPort').addEventListener('change', (e) => rcs.send({ type: 'connection', sendPort: Number(e.detail) }));
+      $('listenPort').addEventListener('change', (e) => rcs.send({ type: 'connection', listenPort: Number(e.detail) }));
+      $('allowControls').addEventListener('change', (e) =>
+        e.detail
+          ? ask('Allow commands to the Zoom meeting? The keys and buttons can then mute people, ask them to unmute, stop cameras, spotlight, lower hands and change ZoomISO outputs. Mute all needs a second press.', 'Allow', 'danger', () => rcs.send({ type: 'allow', on: true }))
+          : rcs.send({ type: 'allow', on: false })
+      );
+      $('no').addEventListener('click', () => s && ($('allowControls').checked = s.allowControls));
+      addEventListener('resize', () => draw());
+
+      await rcs.ready();
+      rcs.on('message', (m) => {
+        if (m?.type === 'snapshot') {
+          s = m;
+          draw();
+        }
+      });
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>

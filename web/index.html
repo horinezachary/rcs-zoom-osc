@@ -1,0 +1,471 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { padding: 24px; }
+      section { display: flex; flex-direction: column; gap: 16px; max-width: 1600px; }
+      header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+      h3 { margin: 0; font-size: 15px; color: var(--rcs-muted); font-weight: 600; }
+      .grow { flex: 1; }
+      p, .note { margin: 0; color: var(--rcs-muted); font-size: 15px; line-height: 1.5; }
+      .card { border: 1px solid var(--rcs-border); border-radius: 14px; background: var(--rcs-surface); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .ok { --sev: var(--rcs-ok); } .warning { --sev: var(--rcs-warn); } .critical { --sev: var(--rcs-error); } .unknown { --sev: var(--rcs-muted); }
+      .pill { height: 28px; padding: 0 12px; border-radius: 14px; font: 700 13px var(--rcs-font); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+        color: var(--sev); background: color-mix(in srgb, var(--sev) 12%, transparent); border: 1px solid color-mix(in srgb, var(--sev) 40%, transparent); }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 5px; background: var(--sev); flex: none; }
+      .tag { font: 700 11.5px var(--rcs-font); letter-spacing: 0.05em; padding: 2px 7px; border-radius: 6px; border: 1px solid currentColor; white-space: nowrap; }
+      .tag.live { color: var(--rcs-ok); } .tag.muted, .tag.off { color: var(--rcs-muted); } .tag.hand { color: var(--rcs-warn); } .tag.spot { color: var(--rcs-error); }
+      .tag.spk { color: var(--rcs-accent); } .tag.role { color: var(--rcs-text); border-color: var(--rcs-border); }
+      input[type=text], input[type=number], input[type=search], select { min-height: 44px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text);
+        padding: 0 12px; font: 16px var(--rcs-font); min-width: 0; box-sizing: border-box; }
+      input:focus, select:focus { outline: 2px solid var(--rcs-accent); border-color: transparent; }
+      label.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--rcs-muted); }
+      table { width: 100%; border-collapse: collapse; }
+      th { text-align: left; font-size: 13px; font-weight: 600; color: var(--rcs-muted); padding: 8px; border-bottom: 1px solid var(--rcs-border); white-space: nowrap; }
+      td { padding: 7px 8px; border-bottom: 1px solid var(--rcs-border); font-size: 15px; vertical-align: middle; overflow-wrap: anywhere; }
+      td.fit { width: 1%; white-space: nowrap; }
+      td .acts { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; align-items: center; }
+      td .acts select { min-height: 36px; font-size: 14px; }
+      td.nmc { cursor: pointer; }
+      tr.sel td { background: color-mix(in srgb, var(--rcs-accent) 10%, transparent); }
+      tr.spk td:first-child { box-shadow: inset 3px 0 0 var(--rcs-accent); }
+      .nm { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+      .tags { display: flex; gap: 5px; flex-wrap: wrap; }
+      .star { background: none; border: 0; cursor: pointer; font-size: 20px; color: var(--rcs-muted); padding: 0 4px; min-height: 36px; }
+      .star.on { color: var(--rcs-warn); }
+      /* Tables fit their card: narrow cards stack each row instead of scrolling sideways. */
+      .tw { min-width: 0; container: tw / inline-size; }
+      @container tw (max-width: 760px) {
+        .tw table, .tw tbody, .tw tr { display: block; }
+        .tw tr:has(th) { display: none; }
+        .tw tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--rcs-border); }
+        .tw td { display: block; padding: 0; border: 0; min-width: 0; }
+        .tw td.fit { width: auto; }
+        .tw td .acts { justify-content: flex-start; flex-wrap: wrap; }
+      }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+      .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px; align-items: start; }
+      .out.next { border-color: var(--rcs-accent); box-shadow: inset 0 0 0 1px var(--rcs-accent); }
+      .out .who { font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
+      .out .om { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      dl.kv { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 15px; }
+      dl.kv dt { color: var(--rcs-muted); }
+      dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+      .toggle { display: flex; align-items: center; gap: 14px; font-size: 16px; }
+      .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 12px; align-items: end; }
+      code { font-family: var(--rcs-mono); font-size: 14px; }
+      .err { color: var(--rcs-error); }
+    </style>
+  </head>
+  <body>
+    <section id="page-participants">
+      <header>
+        <span class="pill" id="overall"><span class="dot"></span><span id="overallText"></span></span>
+        <span class="note" id="sub"></span>
+      </header>
+      <p id="emptyText" hidden></p>
+      <div class="card" id="pcard">
+        <div class="row">
+          <input type="search" id="q" placeholder="Search by name" aria-label="Search by name" style="flex: 1 1 260px" />
+          <label class="f" style="flex-direction: row; align-items: center"><span>Show</span>
+            <select id="group">
+              <option value="all">Everyone</option>
+              <option value="hands">Raised hands</option>
+              <option value="spot">Spotlighted</option>
+              <option value="hosts">Hosts and co-hosts</option>
+              <option value="favourites">Favourites</option>
+              <option value="live">Microphone live</option>
+              <option value="nocam">Camera off</option>
+            </select>
+          </label>
+          <span class="note" id="count"></span>
+        </div>
+        <div class="tw"><table id="ptable"></table></div>
+      </div>
+    </section>
+
+    <section id="page-outputs" hidden>
+      <header><h3>ZoomISO outputs</h3><span class="note" id="osub"></span></header>
+      <p id="oempty" hidden></p>
+      <div class="grid" id="outs"></div>
+      <div class="card" id="assign" hidden>
+        <h3>Put someone on an output</h3>
+        <div class="row">
+          <select id="aWho" aria-label="Participant" style="flex: 1 1 260px"></select>
+          <select id="aOut" aria-label="Output" style="flex: 0 1 220px"></select>
+          <rcs-button id="aGo" variant="primary">Put on output</rcs-button>
+        </div>
+        <p>Changes the ZoomISO output at once. The output key on the Stream Deck sends to the output marked Next.</p>
+      </div>
+    </section>
+
+    <section id="page-meeting" hidden>
+      <div class="two">
+        <div class="card"><h3>Meeting</h3><dl class="kv" id="facts"></dl></div>
+        <div class="card"><h3>Whole meeting</h3><div class="row" id="macts"></div><p id="mnote"></p></div>
+        <div class="card"><h3 id="spotHead">Spotlight</h3><div class="tags" id="spots"></div><h3>Hosts and co-hosts</h3><div class="tags" id="hosts"></div></div>
+        <div class="card"><h3>Sent from this unit</h3><div class="tw"><table id="sent"></table></div></div>
+      </div>
+    </section>
+
+    <section id="page-setup" hidden>
+      <div class="two">
+        <div class="card">
+          <h3>ZoomOSC or ZoomISO</h3>
+          <div class="fields">
+            <label class="f">Computer running the app<input type="text" id="host" placeholder="10.10.30.40" autocomplete="off" /></label>
+            <label class="f">Its receiving port<input type="number" id="sendPort" min="1" max="65535" /></label>
+            <label class="f">This unit listens on<input type="number" id="listenPort" min="1024" max="65535" /></label>
+          </div>
+          <div class="row"><rcs-button id="save" variant="primary">Save</rcs-button><rcs-button id="reconnect">Check again</rcs-button></div>
+          <p class="err" id="err" hidden></p>
+          <p id="answer"></p>
+        </div>
+        <div class="card">
+          <h3>In the app's settings</h3>
+          <dl class="kv" id="howto"></dl>
+          <p>ZoomOSC and ZoomISO send to one address only. If Companion listens to the same app, turn on its OSC forwarding to pass the messages on, or give each its own app. The Companion module recommends the licensed builds, ZoomOSC 4.2 or ZoomISO 2.0.6 and later.</p>
+        </div>
+        <div class="card">
+          <h3>Allow controls</h3>
+          <label class="toggle"><rcs-toggle id="allowControls" label="Allow controls"></rcs-toggle><span id="allowText"></span></label>
+          <p>Off: the module only reads. On: the keys, the panel and this page can mute people and ask them to unmute, stop or ask for cameras, spotlight, lower hands and change ZoomISO outputs, at one press. Mute all needs a second key press, and the whole-meeting buttons here ask first. Commands have only been tried against the simulator.</p>
+        </div>
+        <div class="card">
+          <h3 id="favHead">Favourites</h3>
+          <p>The first ten are keys 1 to 10 when the keys show favourites. A favourite is a name, matched to whoever has that name in the meeting.</p>
+          <div class="row"><input type="text" id="favName" placeholder="Name as it shows in Zoom" style="flex: 1 1 240px" /><rcs-button id="favAdd">Add</rcs-button></div>
+          <div class="tw"><table id="favs"></table></div>
+        </div>
+      </div>
+      <p>Named saves hold the address, ports, favourites and Allow controls, never anything about the meeting. Restoring one never sends anything to Zoom.</p>
+    </section>
+
+    <rcs-dialog id="confirm">
+      <span id="confirmText"></span>
+      <div slot="buttons">
+        <rcs-button id="no">Cancel</rcs-button>
+        <rcs-button id="yes" variant="danger">OK</rcs-button>
+      </div>
+    </rcs-dialog>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const PAGES = ['participants', 'outputs', 'meeting', 'setup'];
+      const ROLE = { h: 'host', c: 'cohost', p: 'participant' };
+      const MIC = { l: 'live', m: 'muted', u: 'unknown' };
+      const MAX_ROWS = 300;
+      let s = null;
+      let page = 'participants';
+      let onYes = null;
+      let found = null; // search results from the module, for meetings bigger than one snapshot
+      let picked = -1; // the participant this page works on; navigation stays in each UI
+
+      function el(tag, attrs = {}, text) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v != null) e.setAttribute(k, String(v));
+        }
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      const button = (text, variant, fn, disabled) => {
+        const b = el('rcs-button', { size: 'small', variant, disabled: !!disabled }, text);
+        b.addEventListener('click', (e) => { e.stopPropagation(); if (!disabled) fn(); });
+        return b;
+      };
+      function ask(text, ok, variant, fn) {
+        $('confirmText').textContent = text;
+        $('yes').textContent = ok;
+        $('yes').setAttribute('variant', variant);
+        onYes = fn;
+        $('confirm').show();
+      }
+      $('no').onclick = () => $('confirm').close();
+      $('yes').onclick = () => { $('confirm').close(); onYes?.(); };
+      const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      const nameKey = (n) => n.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+      const unpack = (r) => ({ id: r[0], name: r[1], role: ROLE[r[2]], mic: MIC[r[3]], camera: r[4] === null ? null : !!r[4], hand: !!r[5], spotlight: !!r[6], me: !!r[7], handSince: r[8] });
+      const byName = (a, b) => (a.me === b.me ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id - b.id : a.me ? 1 : -1);
+      const control = (req) => rcs.send({ type: 'control', req, from: 'web' });
+      let everyone = [];
+      const isFav = (name) => s.favourites.some((f) => nameKey(f) === nameKey(name));
+      const emptyRow = (text, span = 1) => {
+        const r = el('tr');
+        r.append(el('td', { colspan: span }, text));
+        return r;
+      };
+
+      function show(p) {
+        page = PAGES.includes(p) ? p : 'participants';
+        for (const x of PAGES) $('page-' + x).hidden = x !== page;
+        draw();
+      }
+
+      function tags(p) {
+        const t = [];
+        if (p.id === s.meeting?.speaker) t.push(['spk', 'SPEAKING']);
+        if (p.hand) t.push(['hand', 'HAND UP']);
+        if (p.spotlight) t.push(['spot', 'SPOTLIGHT']);
+        t.push(p.mic === 'live' ? ['live', 'MIC LIVE'] : p.mic === 'muted' ? ['muted', 'MUTED'] : ['muted', 'MIC ?']);
+        if (p.camera === false) t.push(['off', 'CAMERA OFF']);
+        if (p.role === 'host') t.push(['role', 'HOST']);
+        if (p.role === 'cohost') t.push(['role', 'CO-HOST']);
+        if (p.me) t.push(['role', 'THIS APP']);
+        const out = s.meeting?.outputs.find((o) => o.who?.id === p.id && o.mode === 'Participant');
+        if (out) t.push(['spk', `OUTPUT ${out.number}`]);
+        return t;
+      }
+
+      function draw() {
+        if (!s) return;
+        everyone = s.people.map(unpack);
+        const m = s.meeting;
+        const up = m?.connected;
+        $('overall').className = 'pill ' + (!s.config.host || m?.error ? 'critical' : !up ? 'warning' : m.inMeeting ? 'ok' : 'unknown');
+        $('overallText').textContent = !s.config.host ? 'Not set up' : m?.error ? 'Can’t listen' : !up ? 'Not answering' : m.statusText;
+        $('sub').textContent = up ? `${m.app} ${m.version}${m.pro === false ? ' · unlicensed' : ''} · ${s.counts.total} people · ${s.counts.hands} hands raised · ${s.allowControls ? 'controls on' : 'read only'}` : '';
+        ({ participants: drawParticipants, outputs: drawOutputs, meeting: drawMeeting, setup: drawSetup })[page]();
+      }
+
+      function emptyText() {
+        const m = s.meeting;
+        if (!s.config.host) return 'Set the address of the computer running ZoomOSC or ZoomISO on the Setup page.';
+        if (m?.error) return m.error;
+        if (!m?.connected) return `Waiting for ZoomOSC at ${s.config.host}. Check that the app is running and sends to this unit on port ${s.config.listenPort} (Setup has the settings).`;
+        if (!m.inMeeting) return `${m.app || 'ZoomOSC'} is answering but isn’t in a meeting (${m.statusText.toLowerCase()}).`;
+        return '';
+      }
+
+      function rowsFor() {
+        const q = nameKey($('q').value);
+        const g = $('group').value;
+        // The module sends the 700 most relevant people of a bigger meeting; a search asks it for the rest.
+        let list = q && found?.q === $('q').value && s.meeting.count > s.meeting.shown ? found.people.map(unpack) : everyone;
+        if (q) list = list.filter((p) => nameKey(p.name).includes(q));
+        const keep = {
+          all: () => true,
+          hands: (p) => p.hand,
+          spot: (p) => p.spotlight,
+          hosts: (p) => p.role !== 'participant',
+          favourites: (p) => isFav(p.name),
+          live: (p) => p.mic === 'live',
+          nocam: (p) => p.camera === false
+        }[g];
+        list = list.filter(keep);
+        return g === 'hands' ? list.sort((a, b) => (a.handSince ?? 0) - (b.handSince ?? 0)) : list.sort(byName);
+      }
+
+      function drawParticipants() {
+        const e = emptyText();
+        $('emptyText').hidden = !e;
+        $('emptyText').textContent = e;
+        $('pcard').hidden = !!e;
+        if (e) return;
+        const list = rowsFor();
+        const more = s.meeting.count - s.meeting.shown;
+        $('count').textContent = `${Math.min(list.length, MAX_ROWS)} of ${s.meeting.count}${list.length > MAX_ROWS ? ' (search to narrow)' : ''}${more > 0 && !$('q').value ? ` · ${more} not shown here: search finds them` : ''}`;
+        const t = $('ptable');
+        t.replaceChildren();
+        const head = el('tr');
+        for (const h of ['', 'Name', 'Status', '']) head.append(el('th', {}, h));
+        t.append(head);
+        const iso = s.meeting.app === 'ZoomISO' ? s.meeting.outputs.filter((o) => o.enabled) : [];
+        for (const p of list.slice(0, MAX_ROWS)) {
+          const r = el('tr', { class: `${p.id === picked ? 'sel' : ''} ${p.id === s.meeting.speaker ? 'spk' : ''}` });
+          const fav = isFav(p.name);
+          const star = el('button', { class: 'star' + (fav ? ' on' : ''), 'aria-label': fav ? 'Remove from favourites' : 'Add to favourites', title: fav ? 'Favourite' : 'Add to favourites' }, fav ? '★' : '☆');
+          star.onclick = () => rcs.send({ type: 'favourite', name: p.name, on: !fav });
+          const tg = el('div', { class: 'tags' });
+          for (const [c, text] of tags(p)) tg.append(el('span', { class: 'tag ' + c }, text));
+          const a = el('div', { class: 'acts' });
+          if (s.allowControls) {
+            a.append(button(p.mic === 'muted' ? 'Ask to unmute' : 'Mute', p.mic === 'muted' ? undefined : 'danger', () => control({ action: 'mute', id: p.id, value: p.mic !== 'muted' })));
+            a.append(button(p.camera === false ? 'Ask for camera' : 'Stop camera', undefined, () => control({ action: 'video', id: p.id, value: p.camera === false })));
+            a.append(button(p.spotlight ? 'Unspotlight' : 'Spotlight', undefined, () => control({ action: 'spotlight', id: p.id, value: !p.spotlight })));
+            // A second spotlight is for the row picked by tapping its name, to keep the rows short.
+            if (p.id === picked && !p.spotlight && s.meeting.pro !== false && s.counts.spotlights) a.append(button('Add spotlight', undefined, () => control({ action: 'spotlight', id: p.id, value: true, add: true })));
+            if (p.hand) a.append(button('Lower hand', undefined, () => control({ action: 'lowerHand', id: p.id })));
+            if (iso.length) {
+              const sel = el('select', { 'aria-label': `Put ${p.name} on an output` });
+              sel.append(el('option', { value: '' }, 'To output…'));
+              for (const o of iso) sel.append(el('option', { value: o.number }, `${o.number} · ${o.name}`));
+              sel.onchange = () => sel.value && control({ action: 'output', id: p.id, output: Number(sel.value) });
+              a.append(sel);
+            }
+          }
+          const nm = el('td', { class: 'nmc', title: 'Tap to pick: shows Add spotlight' });
+          const n = el('div', { class: 'nm' }, p.name || '(no name)');
+          nm.append(n);
+          nm.onclick = () => { picked = picked === p.id ? -1 : p.id; draw(); };
+          const c1 = el('td', { class: 'fit' });
+          c1.append(star);
+          const c3 = el('td');
+          c3.append(tg);
+          const c4 = el('td', { class: 'fit' });
+          c4.append(a);
+          r.append(c1, nm, c3, c4);
+          t.append(r);
+        }
+        if (!list.length) t.append(emptyRow('Nobody matches', 4));
+      }
+
+      function drawOutputs() {
+        const m = s.meeting;
+        const e = emptyText() || (m.app !== 'ZoomISO' ? `Outputs need ZoomISO. This is ${m.app} ${m.version}.` : '');
+        $('oempty').hidden = !e;
+        $('oempty').textContent = e;
+        $('outs').hidden = !!e;
+        $('assign').hidden = !!e || !s.allowControls;
+        $('osub').textContent = e ? '' : `ISO engine ${m.engine} · ${m.outputs.filter((o) => o.enabled).length} of ${m.outputs.length} turned on`;
+        if (e) return;
+        const box = $('outs');
+        box.replaceChildren();
+        for (const o of m.outputs) {
+          const c = el('div', { class: `card out${o.number === s.target ? ' next' : ''}` });
+          const h = el('div', { class: 'row' });
+          h.append(el('span', { class: 'dot', style: `--sev: var(${o.enabled ? '--rcs-ok' : '--rcs-muted'})` }), el('strong', {}, `${o.number} · ${o.name}`));
+          if (o.number === s.target) h.append(el('span', { class: 'tag spk' }, 'NEXT ON KEY'));
+          c.append(h, el('div', { class: 'who' }, o.who?.name ?? (o.mode === 'Participant' ? 'Nobody' : o.mode || '–')), el('div', { class: 'om' }, [o.mode, o.resolution, o.enabled ? o.status : 'turned off in ZoomISO'].filter(Boolean).join(' · ')));
+          if (o.number !== s.target) {
+            const r = el('div', { class: 'row' });
+            r.append(button('Make next on key', undefined, () => rcs.send({ type: 'target', output: o.number })));
+            c.append(r);
+          }
+          box.append(c);
+        }
+        if (!m.outputs.length) box.append(el('p', {}, 'ZoomISO has reported no outputs yet.'));
+        const who = $('aWho');
+        const keep = who.value;
+        who.replaceChildren(el('option', { value: '' }, 'Participant…'), ...[...everyone].sort(byName).map((p) => el('option', { value: p.id }, p.name)));
+        who.value = everyone.some((p) => String(p.id) === keep) ? keep : picked >= 0 && everyone.some((p) => p.id === picked) ? String(picked) : '';
+        const out = $('aOut');
+        const keepOut = out.value;
+        out.replaceChildren(...m.outputs.filter((o) => o.enabled).map((o) => el('option', { value: o.number }, `${o.number} · ${o.name}`)));
+        if ([...out.options].some((x) => x.value === keepOut)) out.value = keepOut;
+      }
+
+      function drawMeeting() {
+        const m = s.meeting;
+        const f = $('facts');
+        f.replaceChildren();
+        const row = (k, v) => f.append(el('dt', {}, k), el('dd', {}, v ?? '–'));
+        row('Status', m ? m.statusText : 'Not set up');
+        if (m?.connected) {
+          row('App', `${m.app} ${m.version}`);
+          row('Licence', m.pro === null ? '–' : m.pro ? 'licensed' : 'unlicensed');
+          row('People', `${s.counts.total}`);
+          row('Microphones live', `${s.counts.live}`);
+          row('Cameras on', `${s.counts.cameras}`);
+          row('Hands raised', `${s.counts.hands}`);
+          row('Speaking', everyone.find((p) => p.id === m.speaker)?.name ?? '–');
+          if (m.app === 'ZoomISO') row('ISO engine', m.engine);
+          row('Gallery tracking', m.galleryTracking === 1 ? 'Zoom ID' : m.galleryTracking === 0 ? 'target index' : '–');
+          row('Last heard', `${clock(m.lastHeard)} from ${m.heardFrom}`);
+        }
+        const a = $('macts');
+        a.replaceChildren();
+        const live = !!(m?.connected && m.inMeeting);
+        $('mnote').textContent = !s.allowControls ? 'Read only. Turn on Allow controls in Setup.' : 'Each asks first. Mute all leaves the hosts, co-hosts and the app itself on.';
+        if (s.allowControls) {
+          a.append(
+            button('Lower all hands', undefined, () => ask(`Lower all ${s.counts.hands} raised hands?`, 'Lower', 'danger', () => control({ action: 'lowerAllHands' })), !live || !s.counts.hands),
+            button('Mute all', 'danger', () => ask('Mute everyone except the hosts and co-hosts?', 'Mute all', 'danger', () => control({ action: 'muteAll' })), !live || !s.counts.live),
+            button('Clear spotlights', undefined, () => ask('Take the spotlight off everyone?', 'Clear', 'danger', () => control({ action: 'clearSpotlight' })), !live || !s.counts.spotlights)
+          );
+        }
+        const names = (box, list, empty) => {
+          box.replaceChildren(...list.map((p) => el('span', { class: 'tag role' }, p.name)));
+          if (!list.length) box.append(el('span', { class: 'note' }, empty));
+        };
+        const spots = everyone.filter((p) => p.spotlight);
+        $('spotHead').textContent = `Spotlight · ${spots.length}`;
+        names($('spots'), spots, 'Nobody spotlighted');
+        names($('hosts'), everyone.filter((p) => p.role !== 'participant').sort(byName), 'None');
+        const t = $('sent');
+        t.replaceChildren();
+        for (const e of s.sent) {
+          const r = el('tr');
+          r.append(el('td', { class: 'fit' }, clock(e.time)), el('td', {}, e.what[0].toUpperCase() + e.what.slice(1)), el('td', { class: 'fit' }, e.who));
+          t.append(r);
+        }
+        if (!s.sent.length) t.append(emptyRow('Nothing yet'));
+      }
+
+      function drawSetup() {
+        for (const k of ['host', 'sendPort', 'listenPort']) if (document.activeElement !== $(k)) $(k).value = s.config[k] ?? '';
+        const m = s.meeting;
+        $('err').hidden = !m?.error;
+        $('err').textContent = m?.error ?? '';
+        $('answer').textContent = !s.config.host ? 'Not set up yet.' : m?.connected ? `Answering: ${m.app} ${m.version}, heard from ${m.heardFrom}.` : `Not answering yet. Check the app is running at ${s.config.host} and its settings match the list beside this.`;
+        const h = $('howto');
+        h.replaceChildren();
+        const row = (k, v) => { const d = el('dd'); d.append(el('code', {}, v)); h.append(el('dt', {}, k), d); };
+        row('Transmission IP', s.addresses.join(' or ') || 'this unit’s address');
+        row('Transmission Port', String(s.config.listenPort));
+        row('Receiving Port', String(s.config.sendPort));
+        row('OSC Output Rate', 'Fastest Possible');
+        $('allowControls').checked = s.allowControls;
+        $('allowText').textContent = s.allowControls ? 'On' : 'Off';
+        $('favHead').textContent = `Favourites · ${s.favourites.length} of 32`;
+        const here = new Set(everyone.map((p) => nameKey(p.name)));
+        const t = $('favs');
+        t.replaceChildren();
+        for (const [i, f] of s.favourites.entries()) {
+          const r = el('tr');
+          const a = el('td', { class: 'fit' });
+          const acts = el('div', { class: 'acts' });
+          acts.append(
+            button('↑', undefined, () => rcs.send({ type: 'move-favourite', name: f, by: -1 }), i === 0),
+            button('↓', undefined, () => rcs.send({ type: 'move-favourite', name: f, by: 1 }), i === s.favourites.length - 1),
+            button('Remove', 'danger', () => rcs.send({ type: 'favourite', name: f, on: false }))
+          );
+          a.append(acts);
+          r.append(el('td', { class: 'fit' }, i < 10 ? `Key ${i + 1}` : ''), el('td', {}, f), el('td', { class: 'fit' }, here.has(nameKey(f)) ? 'in the meeting' : 'not here'), a);
+          t.append(r);
+        }
+        if (!s.favourites.length) t.append(emptyRow('None yet. Star people on the Participants page, or add a name here.'));
+      }
+
+      let findTimer = null;
+      $('q').addEventListener('input', () => {
+        draw();
+        clearTimeout(findTimer);
+        if (s?.meeting && s.meeting.count > s.meeting.shown && $('q').value.trim()) findTimer = setTimeout(() => rcs.send({ type: 'find', q: $('q').value }), 250);
+      });
+      $('group').addEventListener('change', draw);
+      $('save').onclick = () => rcs.send({ type: 'connection', host: $('host').value.trim(), sendPort: Number($('sendPort').value), listenPort: Number($('listenPort').value) });
+      $('reconnect').onclick = () => rcs.send({ type: 'reconnect' });
+      $('favAdd').onclick = () => { if ($('favName').value.trim()) rcs.send({ type: 'favourite', name: $('favName').value, on: true }); $('favName').value = ''; };
+      $('aGo').onclick = () => {
+        const id = Number($('aWho').value);
+        const output = Number($('aOut').value);
+        if ($('aWho').value && output) control({ action: 'output', id, output });
+      };
+      $('allowControls').addEventListener('change', (e) =>
+        e.detail
+          ? ask('Allow commands to the Zoom meeting? The keys, the panel and this page can then mute people, ask them to unmute, stop cameras, spotlight, lower hands and change ZoomISO outputs.', 'Allow', 'danger', () => rcs.send({ type: 'allow', on: true }))
+          : rcs.send({ type: 'allow', on: false })
+      );
+      $('no').addEventListener('click', () => s && ($('allowControls').checked = s.allowControls));
+
+      const info = await rcs.ready();
+      rcs.on('page', show);
+      rcs.on('message', (m) => {
+        if (m?.type === 'snapshot') {
+          s = m;
+          draw();
+        }
+        if (m?.type === 'found') {
+          found = m;
+          draw();
+        }
+      });
+      show(info.page);
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>

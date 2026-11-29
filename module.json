@@ -1,0 +1,39 @@
+{
+  "id": "zoom-osc",
+  "name": "ZoomOSC",
+  "version": "0.1.0",
+  "description": "Watch and steer a Zoom meeting through ZoomOSC or ZoomISO",
+  "icon": "assets/icon.svg",
+  "theme": {
+    "accent": "#4C8DFF",
+    "light": {
+      "accent": "#0B5CFF"
+    }
+  },
+  "apiVersion": 1,
+  "entry": "dist/index.js",
+  "ui": "ui",
+  "configSchema": "config.schema.json",
+  "defaults": "config.defaults.json",
+  "web": {
+    "ui": "web",
+    "pages": [
+      {
+        "id": "participants",
+        "label": "Participants"
+      },
+      {
+        "id": "outputs",
+        "label": "Outputs"
+      },
+      {
+        "id": "meeting",
+        "label": "Meeting"
+      },
+      {
+        "id": "setup",
+        "label": "Setup"
+      }
+    ]
+  }
+}
